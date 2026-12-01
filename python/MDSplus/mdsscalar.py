@@ -434,9 +434,12 @@ class String(Scalar):
     @property
     def _descriptor(self):
         d = _dsc.DescriptorS()
-        d.length = len(self)
+        encoded = _ver.tobytes(str(self))
+        if len(encoded) > 65535:
+            raise ValueError("MDSplus scalar strings cannot exceed 65535 UTF-8 bytes")
+        d.length = len(encoded)
         d.dtype = self.dtype_id
-        d.pointer = _C.cast(_C.c_char_p(_ver.tobytes(str(self))), _C.c_void_p)
+        d.pointer = _C.cast(_C.c_char_p(encoded), _C.c_void_p)
         return _cmp.Compound._descriptorWithProps(self, d)
 
     @classmethod
