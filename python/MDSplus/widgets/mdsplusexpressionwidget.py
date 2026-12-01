@@ -23,25 +23,25 @@
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #
 
-import gtk
-from mdspluserrormsg import MDSplusErrorMsg
-from MDSplus import Data
+from .mdspluswidget import compile_expression
+from ._gtk import Gtk
+from .mdspluserrormsg import MDSplusErrorMsg
 import sys
 
 
-class MDSplusExpressionWidget(gtk.ScrolledWindow):
+class MDSplusExpressionWidget(Gtk.ScrolledWindow):
 
     def __init__(self, value=None):
         super(MDSplusExpressionWidget, self).__init__()
-        self.set_policy(gtk.POLICY_AUTOMATIC, gtk.POLICY_AUTOMATIC)
-        tv = gtk.TextView()
-        tv.set_wrap_mode(gtk.WRAP_WORD)
+        self.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
+        tv = Gtk.TextView()
+        tv.set_wrap_mode(Gtk.WrapMode.WORD)
         self.buffer = tv.get_buffer()
         self.add(tv)
         self.value = value
 
     def get_text(self):
-        return self.buffer.get_text(self.buffer.get_start_iter(), self.buffer.get_end_iter())
+        return self.buffer.get_text(self.buffer.get_start_iter(), self.buffer.get_end_iter(), True)
 
     def set_text(self, text):
         self.buffer.set_text(text)
@@ -54,7 +54,7 @@ class MDSplusExpressionWidget(gtk.ScrolledWindow):
 
     def getValue(self):
         try:
-            return Data.compile(self.get_text())
+            return compile_expression(self, self.get_text())
         except Exception:
             MDSplusErrorMsg('Invalid Expression', 'Invalid expression specified.\n\n%s\n\n%s' % (
                 self.get_text(), sys.exc_info()))
@@ -68,6 +68,6 @@ class MDSplusExpressionWidget(gtk.ScrolledWindow):
         if self._value is None:
             self.set_text('')
         else:
-            self.set_text(str(self._value))
+            self.set_text(self._value.decompile())
 
     value = property(getValue, setValue)

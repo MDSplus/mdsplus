@@ -23,46 +23,47 @@
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #
 
-from gtk import Entry, Label, Table, EXPAND, FILL, SHRINK
-from mdspluserrormsg import MDSplusErrorMsg
-from MDSplus import Data, Dispatch
-import os
+from .mdspluswidget import compile_expression
+from ._gtk import Gtk
+from .mdspluserrormsg import MDSplusErrorMsg
+from MDSplus import Dispatch
+import sys
 
 
-class MDSplusSequentialWidget(Table):
+class MDSplusSequentialWidget(Gtk.Table):
 
     def __init__(self, value=None):
         super(MDSplusSequentialWidget, self).__init__(
-            rows=4, columns=2, homogeneous=False)
-        self.ident = Entry()
-        self.phase = Entry()
-        self.sequence = Entry()
-        self.event = Entry()
-        self.attach(Label("Server:    "), 0, 1, 0, 1, 0, 0)
-        self.attach(self.ident, 1, 2, 0, 1, EXPAND | FILL, 0)
-        self.attach(Label("Phase:     "), 0, 1, 1, 2, 0, 0)
-        self.attach(self.phase, 1, 2, 1, 2, EXPAND | FILL, 0)
-        self.attach(Label("Sequence:"), 0, 1, 2, 3, 0, 0)
-        self.attach(self.sequence, 1, 2, 2, 3, EXPAND | FILL, 0)
-        self.attach(Label("Event:      "), 0, 1, 3, 4, 0, 0)
-        self.attach(self.event, 1, 2, 3, 4, EXPAND | FILL, 0)
+            n_rows=4, n_columns=2, homogeneous=False)
+        self.ident = Gtk.Entry()
+        self.phase = Gtk.Entry()
+        self.sequence = Gtk.Entry()
+        self.event = Gtk.Entry()
+        self.attach(Gtk.Label(label="Server:    "), 0, 1, 0, 1, 0, 0)
+        self.attach(self.ident, 1, 2, 0, 1, Gtk.AttachOptions.EXPAND | Gtk.AttachOptions.FILL, 0)
+        self.attach(Gtk.Label(label="Phase:     "), 0, 1, 1, 2, 0, 0)
+        self.attach(self.phase, 1, 2, 1, 2, Gtk.AttachOptions.EXPAND | Gtk.AttachOptions.FILL, 0)
+        self.attach(Gtk.Label(label="Sequence:"), 0, 1, 2, 3, 0, 0)
+        self.attach(self.sequence, 1, 2, 2, 3, Gtk.AttachOptions.EXPAND | Gtk.AttachOptions.FILL, 0)
+        self.attach(Gtk.Label(label="Event:      "), 0, 1, 3, 4, 0, 0)
+        self.attach(self.event, 1, 2, 3, 4, Gtk.AttachOptions.EXPAND | Gtk.AttachOptions.FILL, 0)
         self.set_row_spacings(5)
         self.value = value
 
     def getValue(self):
-        ans = Dispatch(dispatch_type=2)
+        ans = Dispatch()
         ans.ident = self.ident.get_text()
         try:
-            ans.ident = Data.compile(ans.ident)
+            ans.ident = compile_expression(self, ans.ident)
         except Exception:
             pass
         ans.phase = self.phase.get_text()
         try:
-            ans.phase = Data.compile(ans.phase)
+            ans.phase = compile_expression(self, ans.phase)
         except Exception:
             pass
         try:
-            ans.when = Data.compile(self.sequence.get_text())
+            ans.when = compile_expression(self, self.sequence.get_text())
         except Exception:
             msg = "Invalid sequence specified.\n\n%s" % (sys.exc_info(),)
             MDSplusErrorMsg('Invalid Sequence', msg)
@@ -72,7 +73,7 @@ class MDSplusSequentialWidget(Table):
             ans.completion = None
         else:
             try:
-                ans.completion = Data.compile(ans.event)
+                ans.completion = compile_expression(self, self.event.get_text())
             except Exception:
                 pass
         return ans

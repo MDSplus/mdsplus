@@ -23,39 +23,35 @@
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #
 
-from gtk import Window, VBox, HBox, ComboBox, STOCK_CLOSE, STOCK_CANCEL, STOCK_REDO, Button, ListStore, CellRendererText
-from gtk.gdk import KEY_RELEASE
-import gobject
-from mdspluswidget import MDSplusWidget
-from mdspluserrormsg import MDSplusErrorMsg
-from mdsplusexpr import MDSplusExprWidget
+from .mdspluswidget import compile_expression
+from ._gtk import Gtk, GObject
+from .mdspluswidget import MDSplusWidget
+from .mdspluserrormsg import MDSplusErrorMsg
+from .mdsplusexpr import MDSplusExprWidget
 import sys
-
-try:
-    import glade
-    guibuilder = True
-except:
-    guibuilder = False
 
 
 class props(object):
-    if guibuilder:
-        __gproperties__ = {
-            'putOnApply': (gobject.TYPE_BOOLEAN, 'putOnApply', 'put when apply button pressed', True, gobject.PARAM_READWRITE),
-            'nidOffset': (gobject.TYPE_INT, 'nidOffset', 'Offset of nid in tree', -1, 100000, -1, gobject.PARAM_READWRITE),
-        }
-    else:
-        __gproperties__ = {
-            'putOnApply': (gobject.TYPE_BOOLEAN, 'putOnApply', 'put when apply button pressed', True, gobject.PARAM_READWRITE),
-            'nidOffset': (gobject.TYPE_INT, 'nidOffset', 'Offset of nid in tree', -1, 100000, -1, gobject.PARAM_READWRITE),
-            'values': (gobject.TYPE_STRING, 'values', 'Value expressions', '', gobject.PARAM_READWRITE),
-        }
+    __gproperties__ = {
+        'putOnApply': (GObject.TYPE_BOOLEAN, 'putOnApply', 'put when apply button pressed', True, GObject.ParamFlags.READWRITE),
+        'nidOffset': (GObject.TYPE_INT, 'nidOffset', 'Offset of nid in tree', -1, 100000, -1, GObject.ParamFlags.READWRITE),
+        'values': (GObject.TYPE_STRING, 'values', 'Value expressions', '', GObject.ParamFlags.READWRITE),
+        'items': (GObject.TYPE_STRING, 'items', 'Choice labels', '', GObject.ParamFlags.READWRITE),
+    }
 
 
-class MDSplusNidOptionWidget(props, MDSplusWidget, ComboBox):
+class MDSplusNidOptionWidget(props, MDSplusWidget, Gtk.ComboBoxText):
 
     __gtype_name__ = 'MDSplusNidOptionWidget'
     __gproperties__ = props.__gproperties__
+
+    def __init__(self):
+        Gtk.ComboBoxText.__init__(self)
+        MDSplusWidget.__init__(self)
+        self.items = ''
+        self.values = ''
+        self._resetting = False
+        self.connect("changed", self.choice_changed)
 
     def xdbox_cancel(self, button):
         self.xdbox.set_modal(False)
@@ -64,7 +60,7 @@ class MDSplusNidOptionWidget(props, MDSplusWidget, ComboBox):
 
     def xdbox_close(self, button):
         try:
-            value = self.value
+            self.getValue()
             self.xdbox.set_modal(False)
             button.get_toplevel().hide()
         except:
@@ -73,18 +69,13 @@ class MDSplusNidOptionWidget(props, MDSplusWidget, ComboBox):
     def xdbox_redo(self, button):
         self.xdbox.expr.set_text(self.node_value())
 
-    def button_press(self, cb, event):
-        if self.get_active_text() == "Computed":
-            if self.get_property('popup-shown'):
-                self.popup_xd = True
-            else:
-                if self.popup_xd:
-                    if not hasattr(self, 'xdbox'):
-                        self.initXdbox()
-                    self.get_toplevel().set_focus(None)
-                    self.xdbox.set_modal(False)
-                    self.xdbox.show_all()
-                    self.popup_xd = False
+    def choice_changed(self, combo):
+        if self._resetting or self.get_active_text() != 'Computed':
+            return
+        if not hasattr(self, 'xdbox'):
+            self.initXdbox()
+        self.xdbox.show_all()
+        self.xdbox.present()
 
     def node_value(self):
         value = self.record
@@ -95,43 +86,41 @@ class MDSplusNidOptionWidget(props, MDSplusWidget, ComboBox):
         return value
 
     def fixValues(self):
-        idx = 0
-        for value in self.values:
-            if value.find('<DEVTOP>') > -1:
-                try:
-                    self.values[idx] = value.replace(
-                        '<DEVTOP>', str(self.devnode))
-                except Exception:
-                    pass
-            idx = idx+1
+        self.values = [value.replace('<DEVTOP>', str(self.devnode))
+                       for value in self.values]
 
     def updateItems(self):
-        if not hasattr(self, 'values'):
-            return
-        m = self.get_model()
+        self.remove_all()
+        labels = self.items.split('\n')
         if isinstance(self.values, str):
             self.values = self.values.split('\n')
+        if len(labels) != len(self.values):
+            raise ValueError("Choice labels and values have different lengths for %s" % self.get_name())
         self.fixValues()
-        if len(self.values) > len(m):
-            self.values = self.values[0:len(m)-1]
+        for label in labels:
+            self.append_text(label)
         self.append_text('Computed')
 
     def initXdbox(self):
-        self.xdbox = Window()
+        self.xdbox = Gtk.Window()
+        self.xdbox.set_transient_for(self.get_toplevel())
+        self.xdbox.set_destroy_with_parent(True)
+        self.xdbox.connect("delete-event", lambda window, event: window.hide_on_delete())
+        self.xdbox.setup_tree = self.node.tree
         try:
             self.xdbox.set_title(str(self.node))
         except:
             pass
-        vbox = VBox()
+        vbox = Gtk.VBox()
         self.xdbox.expr = MDSplusExprWidget()
         vbox.pack_start(self.xdbox.expr, True, True, 20)
-        close = Button(stock=STOCK_CLOSE)
+        close = Gtk.Button(label="_Close", use_underline=True)
         close.connect("clicked", self.xdbox_close)
-        redo = Button(stock=STOCK_REDO)
+        redo = Gtk.Button(label="_Reset", use_underline=True)
         redo.connect("clicked", self.xdbox_redo)
-        cancel = Button(stock=STOCK_CANCEL)
+        cancel = Gtk.Button(label="_Cancel", use_underline=True)
         cancel.connect("clicked", self.xdbox_cancel)
-        hbox = HBox()
+        hbox = Gtk.HBox()
         hbox.pack_start(close, False, False, 20)
         hbox.pack_start(redo, False, False, 20)
         hbox.pack_start(cancel, False, False, 20)
@@ -141,33 +130,25 @@ class MDSplusNidOptionWidget(props, MDSplusWidget, ComboBox):
 
     def reset(self):
         value = self.node_value()
-        if not hasattr(self, "has_been_initialized"):
-            self.updateItems()
-            self.has_been_initialized = True
-            if not guibuilder:
-                self.popup_xd = True
-                self.connect('event', self.button_press)
-        if hasattr(self, 'values'):
+        self._resetting = True
+        try:
+            if not hasattr(self, 'has_been_initialized'):
+                self.updateItems()
+                self.has_been_initialized = True
             self.set_active(len(self.values))
-            if not guibuilder:
-                for idx in range(len(self.values)):
-                    val = self.values[idx]
-                    if val != '':
-                        try:
-                            newval = self.getNode().compile(val).decompile()
-                            val = str(newval)
-                        except Exception:
-                            print("Invalid value specified for an option item. Value string was <%s>. \nError was %s." % (
-                                val, sys.exc_info()))
-                    if value == val:
-                        self.set_active(idx)
-                        break
-        if hasattr(self, 'xdbox'):
-            self.xdbox.expr.set_text(value)
+            for idx, expression in enumerate(self.values):
+                candidate = compile_expression(self, expression).decompile() if expression else ''
+                if value == str(candidate):
+                    self.set_active(idx)
+                    break
+            if hasattr(self, 'xdbox'):
+                self.xdbox.expr.set_text(value)
+        finally:
+            self._resetting = False
 
     def getValue(self):
         idx = self.get_active()
-        if idx < len(self.values):
+        if 0 <= idx < len(self.values):
             value = self.values[idx]
         elif hasattr(self, 'xdbox'):
             value = self.xdbox.expr.get_text()
@@ -177,7 +158,7 @@ class MDSplusNidOptionWidget(props, MDSplusWidget, ComboBox):
             return None
         else:
             try:
-                return self.node.compile(value)
+                return compile_expression(self, value)
             except Exception:
                 MDSplusErrorMsg('Invalid value', 'Invalid value specified.\n\n%s\n\n%s' % (
                     value, sys.exc_info()))
@@ -186,23 +167,4 @@ class MDSplusNidOptionWidget(props, MDSplusWidget, ComboBox):
     value = property(getValue)
 
 
-gobject.type_register(MDSplusNidOptionWidget)
-
-if guibuilder:
-    class MDSplusNidOptionWidgetAdaptor(glade.get_adaptor_for_type('GtkComboBox')):
-        __gtype_name__ = 'MDSplusNidOptionWidgetAdaptor'
-
-        def do_set_property(self, widget, prop, value):
-            if prop == 'nidOffset':
-                widget.nidOffset = value
-            elif prop == 'putOnApply':
-                widget.putOnApply = value
-            elif prop == 'items':
-                widget.get_model()
-                for item in value:
-                    widget.append_text(item)
-                widget.updateItems()
-                if hasattr(widget, 'values'):
-                    widget.set_active(len(widget.values))
-            elif prop == 'values':
-                widget.values = value
+GObject.type_register(MDSplusNidOptionWidget)

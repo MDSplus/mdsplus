@@ -19,6 +19,9 @@
 ./usr/local/mdsplus/python/MDSplus/tree.py
 ./usr/local/mdsplus/python/MDSplus/version.py
 ./usr/local/mdsplus/python/MDSplus/widgets/__init__.py
+./usr/local/mdsplus/python/MDSplus/widgets/__main__.py
+./usr/local/mdsplus/python/MDSplus/widgets/_gtk.py
+./usr/local/mdsplus/python/MDSplus/widgets/glade.py
 ./usr/local/mdsplus/python/MDSplus/widgets/mdsplusWidgets.xml
 ./usr/local/mdsplus/python/MDSplus/widgets/mdsplusactionwidget.py
 ./usr/local/mdsplus/python/MDSplus/widgets/mdsplusdigchans.py

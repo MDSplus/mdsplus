@@ -23,13 +23,13 @@
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #
 
-from gtk import HBox
-from mdsplusdispatchwidget import MDSplusDispatchWidget
-from mdsplustaskwidget import MDSplusTaskWidget
+from ._gtk import Gtk
+from .mdsplusdispatchwidget import MDSplusDispatchWidget
+from .mdsplustaskwidget import MDSplusTaskWidget
 from MDSplus import Action
 
 
-class MDSplusActionWidget(HBox):
+class MDSplusActionWidget(Gtk.HBox):
 
     def __init__(self, value=None):
         super(MDSplusActionWidget, self).__init__(False)
@@ -47,7 +47,10 @@ class MDSplusActionWidget(HBox):
         self.set_no_show_all(old)
 
     def getValue(self):
-        return Action(self.dispatch.value, self.task.value, None, None, None)
+        return Action(self.dispatch.value, self.task.value,
+                      self._value.errorLog if isinstance(self._value, Action) else None,
+                      self._value.completionMessage if isinstance(self._value, Action) else None,
+                      self._value.performance if isinstance(self._value, Action) else None)
 
     def setValue(self, d):
         self._value = d

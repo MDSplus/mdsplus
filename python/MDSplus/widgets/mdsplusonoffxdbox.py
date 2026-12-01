@@ -23,30 +23,23 @@
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #
 
-from gtk import HBox, CheckButton, Button, Label
-import gobject
+from ._gtk import Gtk, GObject
 
-from mdspluswidget import MDSplusWidget
-from mdsplusxdbox import MDSplusXdBox
-from mdspluserrormsg import MDSplusErrorMsg
+from .mdspluswidget import MDSplusWidget
+from .mdsplusxdbox import MDSplusXdBox
+from .mdspluserrormsg import MDSplusErrorMsg
 import sys
-
-try:
-    import glade
-    guibuilder = True
-except:
-    guibuilder = False
 
 
 class props(object):
     __gproperties__ = {
-        'putOnApply': (gobject.TYPE_BOOLEAN, 'putOnApply', 'put when apply button pressed', True, gobject.PARAM_READWRITE),
-        'nidOffset': (gobject.TYPE_INT, 'nidOffset', 'Offset of nid in tree', -1, 100000, -1, gobject.PARAM_READWRITE),
-        'buttonLabel': (gobject.TYPE_STRING, 'buttonLabel', 'Label on popup button', '', gobject.PARAM_READWRITE),
+        'putOnApply': (GObject.TYPE_BOOLEAN, 'putOnApply', 'put when apply button pressed', True, GObject.ParamFlags.READWRITE),
+        'nidOffset': (GObject.TYPE_INT, 'nidOffset', 'Offset of nid in tree', -1, 100000, -1, GObject.ParamFlags.READWRITE),
+        'buttonLabel': (GObject.TYPE_STRING, 'buttonLabel', 'Label on popup button', '', GObject.ParamFlags.READWRITE),
     }
 
 
-class MDSplusOnOffXdBoxWidget(props, MDSplusWidget, HBox):
+class MDSplusOnOffXdBoxWidget(props, MDSplusWidget, Gtk.HBox):
 
     __gtype_name__ = 'MDSplusOnOffXdBoxWidget'
     __gproperties__ = props.__gproperties__
@@ -55,7 +48,7 @@ class MDSplusOnOffXdBoxWidget(props, MDSplusWidget, HBox):
         self.node_state.set_active(self.node.on)
         self.node_state.set_label('')
         if hasattr(self, 'xdbox'):
-            self.xdbox.reset()
+            self.xdbox.do_redo(None)
 
     def apply(self):
         if self.putOnApply:
@@ -78,6 +71,7 @@ class MDSplusOnOffXdBoxWidget(props, MDSplusWidget, HBox):
                 except Exception:
                     MDSplusErrorMsg('Error storing value', 'Error storing value in to %s\n\n%s' % (
                         self.node.minpath, sys.exc_info()))
+                    raise
 
     def xd_state_changed(self, button):
         self.node_state.set_active(self.xdbox.on.get_active())
@@ -88,6 +82,9 @@ class MDSplusOnOffXdBoxWidget(props, MDSplusWidget, HBox):
     def popupXd(self, button):
         if not hasattr(self, 'xdbox'):
             self.xdbox = MDSplusXdBox(self.node)
+            self.xdbox.set_transient_for(self.get_toplevel())
+            self.xdbox.set_destroy_with_parent(True)
+            self.xdbox.connect("delete-event", lambda window, event: window.hide_on_delete())
             self.xdbox.putOnApply = False
             self.xdbox.on.connect('toggled', self.xd_state_changed)
             self.node_state.connect('toggled', self.node_state_changed)
@@ -100,34 +97,19 @@ class MDSplusOnOffXdBoxWidget(props, MDSplusWidget, HBox):
         self.button.set_label(self.buttonLabel)
 
     def __init__(self):
-        HBox.__init__(self)
+        Gtk.HBox.__init__(self)
         MDSplusWidget.__init__(self)
-        HBox.set_homogeneous(self, False)
-        self.node_state = CheckButton('')
-        self.button = Button()
-        HBox.pack_start(self, self.node_state, False, False, 0)
-        HBox.pack_start(self, self.button, False, False, 0)
-        HBox.pack_start(self, Label(''), True, False, 0)
-        if not guibuilder:
-            self.button.connect("clicked", self.popupXd)
+        Gtk.HBox.set_homogeneous(self, False)
+        self.node_state = Gtk.CheckButton(label='')
+        self.button = Gtk.Button()
+        Gtk.HBox.pack_start(self, self.node_state, False, False, 0)
+        Gtk.HBox.pack_start(self, self.button, False, False, 0)
+        Gtk.HBox.pack_start(self, Gtk.Label(label=''), True, False, 0)
+        self.button.connect("clicked", self.popupXd)
         self.button.connect("realize", self.setButtonLabel)
 
     def show(self):
         self.show_all()
 
 
-gobject.type_register(MDSplusOnOffXdBoxWidget)
-
-if guibuilder:
-
-    class MDSplusOnOffXdboxWidgetAdaptor(glade.get_adaptor_for_type('GtkHBox')):
-        __gtype_name__ = 'MDSplusOnOffXdBoxWidgetAdaptor'
-
-        def do_set_property(self, widget, prop, value):
-            if prop == 'nidOffset':
-                widget.nidOffset = value
-            elif prop == 'putOnApply':
-                widget.putOnApply = value
-            elif prop == 'buttonLabel':
-                widget.buttonLabel = value
-                widget.button.set_label(value)
+GObject.type_register(MDSplusOnOffXdBoxWidget)

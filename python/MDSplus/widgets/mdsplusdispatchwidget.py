@@ -23,14 +23,13 @@
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #
 
-from gtk import VBox
-from mdspluserrormsg import MDSplusErrorMsg
-from mdsplussequentialwidget import MDSplusSequentialWidget
-from mdsplusexpressionwidget import MDSplusExpressionWidget
-from mdsplusdtypeselwidget import MDSplusDtypeSelWidget
+from ._gtk import Gtk
+from .mdsplussequentialwidget import MDSplusSequentialWidget
+from .mdsplusexpressionwidget import MDSplusExpressionWidget
+from .mdsplusdtypeselwidget import MDSplusDtypeSelWidget
 
 
-class MDSplusDispatchWidget(MDSplusDtypeSelWidget, VBox):
+class MDSplusDispatchWidget(MDSplusDtypeSelWidget, Gtk.VBox):
 
     def __init__(self, value=None):
         super(MDSplusDispatchWidget, self).__init__(

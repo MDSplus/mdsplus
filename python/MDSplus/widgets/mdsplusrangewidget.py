@@ -23,26 +23,27 @@
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #
 
-from gtk import HBox, Entry, Label, Table, EXPAND, FILL, SHRINK
+from .mdspluswidget import compile_expression
+from ._gtk import Gtk
 import sys
-from mdspluserrormsg import MDSplusErrorMsg
-from MDSplus import Data, Range
+from .mdspluserrormsg import MDSplusErrorMsg
+from MDSplus import Range
 
 
-class MDSplusRangeWidget(Table):
+class MDSplusRangeWidget(Gtk.Table):
 
     def __init__(self, value=None):
         super(MDSplusRangeWidget, self).__init__(
-            rows=3, columns=2, homogeneous=False)
-        self.begin = Entry()
-        self.ending = Entry()
-        self.delta = Entry()
-        self.attach(Label("Begin:    "), 0, 1, 0, 1, 0, 0)
-        self.attach(self.begin, 1, 2, 0, 1, EXPAND | FILL, 0)
-        self.attach(Label("Ending:     "), 0, 1, 1, 2, 0, 0)
-        self.attach(self.ending, 1, 2, 1, 2, EXPAND | FILL, 0)
-        self.attach(Label("Delta:"), 0, 1, 2, 3, 0, 0)
-        self.attach(self.delta, 1, 2, 2, 3, EXPAND | FILL, 0)
+            n_rows=3, n_columns=2, homogeneous=False)
+        self.begin = Gtk.Entry()
+        self.ending = Gtk.Entry()
+        self.delta = Gtk.Entry()
+        self.attach(Gtk.Label(label="Begin:    "), 0, 1, 0, 1, 0, 0)
+        self.attach(self.begin, 1, 2, 0, 1, Gtk.AttachOptions.EXPAND | Gtk.AttachOptions.FILL, 0)
+        self.attach(Gtk.Label(label="Ending:     "), 0, 1, 1, 2, 0, 0)
+        self.attach(self.ending, 1, 2, 1, 2, Gtk.AttachOptions.EXPAND | Gtk.AttachOptions.FILL, 0)
+        self.attach(Gtk.Label(label="Delta:"), 0, 1, 2, 3, 0, 0)
+        self.attach(self.delta, 1, 2, 2, 3, Gtk.AttachOptions.EXPAND | Gtk.AttachOptions.FILL, 0)
         self.set_row_spacings(5)
         self.value = value
 
@@ -53,7 +54,7 @@ class MDSplusRangeWidget(Table):
             ans.begin = None
         else:
             try:
-                ans.begin = Data.compile(self.begin.get_text())
+                ans.begin = compile_expression(self, self.begin.get_text())
             except Exception:
                 msg = "Invalid begin specified.\n\n%s" % (sys.exc_info(),)
                 MDSplusErrorMsg('Invalid Begin', msg)
@@ -63,7 +64,7 @@ class MDSplusRangeWidget(Table):
             ans.ending = None
         else:
             try:
-                ans.ending = Data.compile(self.ending.get_text())
+                ans.ending = compile_expression(self, self.ending.get_text())
             except Exception:
                 msg = "Invalid ending specified.\n\n%s" % (sys.exc_info(),)
                 MDSplusErrorMsg('Invalid Ending', msg)
@@ -71,7 +72,7 @@ class MDSplusRangeWidget(Table):
         t = self.delta.get_text()
         if t != '':
             try:
-                ans.delta = Data.compile(self.delta.get_text())
+                ans.delta = compile_expression(self, self.delta.get_text())
             except Exception:
                 msg = "Invalid delta specified.\n\n%s" % (sys.exc_info(),)
                 MDSplusErrorMsg('Invalid Delta', msg)

@@ -23,19 +23,24 @@
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #
 
-try:
-    import gtk as _gtk
-except:
-    pass
+from .mdspluswidget import MDSplusWidget
+from .mdsplusonoff import MDSplusOnOffWidget
+from .mdsplusexpr import MDSplusExprFieldWidget, MDSplusExprWidget
+from .mdsplusokbuttons import MDSplusOkButtons
+from .mdsplusxdbox import MDSplusXdBox
+from .mdspluspathwidget import MDSplusPathWidget
+from .mdsplusnidoptionwidget import MDSplusNidOptionWidget
+from .mdsplusonoffxdbox import MDSplusOnOffXdBoxWidget
+from .mdsplusxdboxbutton import MDSplusXdBoxButtonWidget
+from .mdsplusdigchans import MDSplusDigChansWidget
+from .glade import (GladeCompatibilityError, convert_glade, load_device_setup,
+                    setup_window_closed, wait_for_setups)
 
-if '_gtk' in dir():
-    from mdspluswidget import MDSplusWidget
-    from mdsplusonoff import MDSplusOnOffWidget
-    from mdsplusexpr import MDSplusExprFieldWidget, MDSplusExprWidget
-    from mdsplusokbuttons import MDSplusOkButtons
-    from mdsplusxdbox import MDSplusXdBox
-    from mdspluspathwidget import MDSplusPathWidget
-    from mdsplusnidoptionwidget import MDSplusNidOptionWidget
-    from mdsplusonoffxdbox import MDSplusOnOffXdBoxWidget
-    from mdsplusxdboxbutton import MDSplusXdBoxButtonWidget
-    from mdsplusdigchans import MDSplusDigChansWidget
+__all__ = [
+    'MDSplusWidget', 'MDSplusOnOffWidget', 'MDSplusExprFieldWidget',
+    'MDSplusExprWidget', 'MDSplusOkButtons', 'MDSplusXdBox',
+    'MDSplusPathWidget', 'MDSplusNidOptionWidget', 'MDSplusOnOffXdBoxWidget',
+    'MDSplusXdBoxButtonWidget', 'MDSplusDigChansWidget',
+    'GladeCompatibilityError', 'convert_glade', 'load_device_setup',
+    'setup_window_closed', 'wait_for_setups',
+]

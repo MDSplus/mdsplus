@@ -23,45 +23,46 @@
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #
 
-from gtk import Table, Label, Entry, ScrolledWindow, EXPAND, FILL, POLICY_NEVER, POLICY_ALWAYS
-from mdspluserrormsg import MDSplusErrorMsg
-from MDSplus import Routine, Data
+from .mdspluswidget import compile_expression
+from ._gtk import Gtk
+from .mdspluserrormsg import MDSplusErrorMsg
+from MDSplus import Routine
 import sys
 
 
 def adj_changed(adj):
-    newstep = adj.upper/8
-    if adj.step_increment != newstep:
-        adj.step_increment = newstep
+    newstep = adj.get_upper()/8
+    if adj.get_step_increment() != newstep:
+        adj.set_step_increment(newstep)
 
 
-class MDSplusRoutineWidget(Table):
+class MDSplusRoutineWidget(Gtk.Table):
 
     def __init__(self, value=None):
         super(MDSplusRoutineWidget, self).__init__(
-            rows=4, columns=2, homogeneous=False)
-        self.image = Entry()
-        self.routine = Entry()
+            n_rows=4, n_columns=2, homogeneous=False)
+        self.image = Gtk.Entry()
+        self.routine = Gtk.Entry()
         self.args = list()
-        self.argTable = Table(rows=8, columns=2, homogeneous=False)
+        self.argTable = Gtk.Table(n_rows=8, n_columns=2, homogeneous=False)
         for i in range(8):
-            self.args.append(Entry())
-            self.argTable.attach(Label("Arg %d:     " %
+            self.args.append(Gtk.Entry())
+            self.argTable.attach(Gtk.Label(label="Arg %d:     " %
                                        (i+1,)), 0, 1, i, i+1, 0, 0)
-            self.argTable.attach(self.args[i], 1, 2, i, i+1, EXPAND | FILL, 0)
-        self.scrolledWindow = ScrolledWindow()
-        self.scrolledWindow.add_with_viewport(self.argTable)
-        self.scrolledWindow.set_policy(POLICY_NEVER, POLICY_ALWAYS)
+            self.argTable.attach(self.args[i], 1, 2, i, i+1, Gtk.AttachOptions.EXPAND | Gtk.AttachOptions.FILL, 0)
+        self.scrolledWindow = Gtk.ScrolledWindow()
+        self.scrolledWindow.add(self.argTable)
+        self.scrolledWindow.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.ALWAYS)
         adj = self.scrolledWindow.get_vadjustment()
         adj.connect("changed", adj_changed)
-        self.timeout = Entry()
-        self.attach(Label("Library:"), 0, 1, 0, 1, 0, 0)
-        self.attach(self.image, 1, 2, 0, 1, EXPAND | FILL, 0)
-        self.attach(Label("Routine:"), 0, 1, 1, 2, 0, 0)
-        self.attach(self.routine, 1, 2, 1, 2, EXPAND | FILL, 0)
+        self.timeout = Gtk.Entry()
+        self.attach(Gtk.Label(label="Library:"), 0, 1, 0, 1, 0, 0)
+        self.attach(self.image, 1, 2, 0, 1, Gtk.AttachOptions.EXPAND | Gtk.AttachOptions.FILL, 0)
+        self.attach(Gtk.Label(label="Routine:"), 0, 1, 1, 2, 0, 0)
+        self.attach(self.routine, 1, 2, 1, 2, Gtk.AttachOptions.EXPAND | Gtk.AttachOptions.FILL, 0)
         self.attach(self.scrolledWindow, 0, 2, 2, 3)
-        self.attach(Label("Timeout:"), 0, 1, 3, 4, 0, 0)
-        self.attach(self.timeout, 1, 2, 3, 4, EXPAND | FILL, 0)
+        self.attach(Gtk.Label(label="Timeout:"), 0, 1, 3, 4, 0, 0)
+        self.attach(self.timeout, 1, 2, 3, 4, Gtk.AttachOptions.EXPAND | Gtk.AttachOptions.FILL, 0)
         self.set_row_spacings(5)
         self.value = value
 
@@ -69,19 +70,19 @@ class MDSplusRoutineWidget(Table):
         ans = Routine()
         ans.image = self.image.get_text()
         try:
-            ans.image = Data.compile(ans.image)
+            ans.image = compile_expression(self, ans.image)
         except Exception:
             pass
         ans.routine = self.routine.get_text()
         try:
-            ans.routine = Data.compile(ans.routine)
+            ans.routine = compile_expression(self, ans.routine)
         except Exception:
             pass
         if self.timeout.get_text() == '' or self.timeout.get_text() == '*':
             ans.timeout = None
         else:
             try:
-                ans.timeout = Data.compile(self.timeout.get_text())
+                ans.timeout = compile_expression(self, self.timeout.get_text())
             except Exception:
                 msg = "Invalid timeout specified.\n\n%s" % (sys.exc_info(),)
                 MDSplusErrorMsg('Invalid Timeout', msg)
@@ -95,7 +96,7 @@ class MDSplusRoutineWidget(Table):
                     ans.setArgumentAt(idx, None)
             else:
                 try:
-                    a = Data.compile(t)
+                    a = compile_expression(self, t)
                 except Exception:
                     msg = "Invalid argument specified.\n\n%s" % (
                         sys.exc_info(),)

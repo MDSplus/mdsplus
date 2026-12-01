@@ -23,7 +23,7 @@
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #
 
-from gtk import HBox, combo_box_new_text
+from ._gtk import Gtk
 
 
 class MDSplusDtypeSelWidget(object):
@@ -36,8 +36,8 @@ class MDSplusDtypeSelWidget(object):
         if selection == 'window':
             selection = 'windoww'
         try:
-            exec('self.%s.show()' % (selection,))
-            exec('self.%s.set_no_show_all(False)' % (selection,))
+            getattr(self, selection).show()
+            getattr(self, selection).set_no_show_all(False)
         except Exception:
             pass
         try:
@@ -46,16 +46,16 @@ class MDSplusDtypeSelWidget(object):
             pass
 
     def dtype_menu(self, itemlist, varname='dtype', no_show=False):
-        menu = combo_box_new_text()
+        menu = Gtk.ComboBoxText.new()
         for item in itemlist:
             menu.append_text(item)
         menu.append_text("Expression")
         menu.append_text("Undefined")
         menu.set_active(len(itemlist)+1)
         menu.connect('changed', self.dtype_changed)
-        exec('self.%s=menu' % (varname,))
-        ans = HBox(homogeneous=False)
-        exec('ans.pack_start(self.%s,False,False,0)' % (varname,))
+        setattr(self, varname, menu)
+        ans = Gtk.HBox(homogeneous=False)
+        ans.pack_start(menu, False, False, 0)
         if no_show:
             menu.set_no_show_all(True)
         return ans
@@ -68,7 +68,9 @@ class MDSplusDtypeSelWidget(object):
         selected = self.dtype.get_model()[self.dtype.get_active()][0].lower()
         if selected == 'window':
             selected = 'windoww'
-        return eval('self.%s.value' % (selected,))
+        if selected == 'undefined':
+            return None
+        return getattr(self, selected).value
 
     def setValue(self, d):
         self._value = d
@@ -82,6 +84,10 @@ class MDSplusDtypeSelWidget(object):
                 selected = "Expression"
                 for m in self.dtype.get_model():
                     if self._value.__class__.__name__ == m[0]:
+                        if m[0] == 'Dispatch' and self._value.opcode != 2:
+                            break
+                        if m[0] in ('Method', 'Routine') and len(self._value.getArguments()) > 8:
+                            break
                         selected = m[0]
                         break
             dtype = 0

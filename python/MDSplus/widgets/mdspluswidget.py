@@ -23,17 +23,21 @@
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #
 
-import gobject
+from ._gtk import Gtk
 import traceback
 import os
 import sys
-from MDSplus import TreeNode
+from MDSplus import TreeNode, TreeNODATA
 
-try:
-    import glade
-    guibuilder = True
-except:
-    guibuilder = False
+
+def compile_expression(widget, text):
+    """Compile using the form's tree, never an unrelated process default."""
+    from MDSplus import Data
+    top = widget.get_toplevel()
+    tree = getattr(top, 'setup_tree', None)
+    if tree is None and hasattr(top, 'device_node'):
+        tree = top.device_node.tree
+    return Data.compile(text, tree=tree) if tree is not None else Data.compile(text)
 
 
 class MDSplusWidget(object):
@@ -42,21 +46,20 @@ class MDSplusWidget(object):
         self.putOnApply = True
         self.nidOffset = -1
 
+    @classmethod
     def doToAll(cls, obj, method):
-        status = True
         if hasattr(obj, "get_children"):
             for child in obj.get_children():
-                stat = MDSplusWidget.doToAll(child, method)
-                status = status and stat
+                if not cls.doToAll(child, method):
+                    return False
                 if isinstance(child, MDSplusWidget):
                     try:
-                        child.__getattribute__(method)()
+                        if getattr(child, method)() is False:
+                            return False
                     except Exception:
                         traceback.print_exc()
-                        print("MDSplusWidget error: %s" % (sys.exc_info(),))
-                        status = False
-        return status
-    doToAll = classmethod(doToAll)
+                        return False
+        return True
 
     def startTimer(self):
         self._timer = os.times()
@@ -71,7 +74,7 @@ class MDSplusWidget(object):
     def getRecord(self):
         try:
             return self.node.record
-        except:
+        except TreeNODATA:
             return None
 
     def setRecord(self, value):
@@ -92,27 +95,24 @@ class MDSplusWidget(object):
     def setNidOffset(self):
         try:
             node = self.devnode.tree.getNode(
-                str(self.devnode)+self.name.upper())
+                str(self.devnode)+self.get_name().upper())
             self.nidOffset = node.conglomerate_elt-1
         except:
             try:
-                self.nidOffset = self.originalPartNames()[self.name.upper()]
+                self.nidOffset = self.originalPartNames()[self.get_name().upper()]
             except Exception:
                 raise(AttributeError(
-                    "Was unable to find a node or original part name of /%s/ in the conglomerate" % (self.name.upper(),)))
+                    "Was unable to find a node or original part name of /%s/ in the conglomerate" % (self.get_name().upper(),)))
 
     def getDevNode(self):
         try:
             return self.get_toplevel().device_node
         except AttributeError:
-            if self.parent and isinstance(self.parent, MDSplusWidget):
-                return self.parent.getDevNode()
+            if self.get_parent() and isinstance(self.get_parent(), MDSplusWidget):
+                return self.get_parent().getDevNode()
             else:
-                if guibuilder:
-                    return None
-                else:
-                    raise(AttributeError(
-                        "Top level window must have a device_node attribute of type TreeNode which is element of the device."))
+                raise(AttributeError(
+                    "Top level window must have a device_node attribute of type TreeNode which is element of the device."))
     devnode = property(getDevNode)
 
     def getNode(self):
@@ -122,11 +122,8 @@ class MDSplusWidget(object):
             try:
                 devnode = self.get_toplevel().device_node
             except AttributeError:
-                if guibuilder:
-                    return None
-                else:
-                    raise(AttributeError(
-                        "Top level window must have a device_node attribute of type TreeNode which is element of the device."))
+                raise(AttributeError(
+                    "Top level window must have a device_node attribute of type TreeNode which is element of the device."))
             if not hasattr(self, "nidOffset") or self.nidOffset is None or self.nidOffset < 0:
                 self.setNidOffset()
             self._node = TreeNode(
@@ -138,11 +135,15 @@ class MDSplusWidget(object):
 
     node = property(getNode, setNode)
 
-    def do_set_property(self, property, value):
-        if property.name in dir(self.props):
-            self.__dict__[property.name] = value
-        else:
-            raise(AttributeError('unknown property %s' % property.name))
+    def do_set_property(self, pspec, value):
+        # Keep the legacy camelCase Python attributes used by existing callers.
+        self.__dict__[pspec.name] = value
+
+    def do_get_property(self, pspec):
+        value = self.__dict__.get(pspec.name, pspec.default_value)
+        if pspec.name == 'values' and isinstance(value, list):
+            return '\n'.join(value)
+        return value
 
     def apply(self):
         if self.putOnApply:
@@ -165,15 +166,13 @@ class MDSplusWidget(object):
             self.apply()
 
     def errorWindow(self, msg):
-        import gtk
-        window = gtk.Dialog(title="Error")
-        window.connect("destroy", self.closeErrorWindow)
+        window = Gtk.Dialog(title="Error")
         window.set_modal(True)
-        text = gtk.Label(msg)
-        button = gtk.Button(stock=gtk.STOCK_CLOSE)
+        text = Gtk.Label(label=msg)
+        button = Gtk.Button(label="_Close", use_underline=True)
         button.connect("clicked", self.closeErrorWindow)
-        window.vbox.add(text)
-        window.vbox.add(button)
+        window.get_content_area().add(text)
+        window.get_content_area().add(button)
         window.show_all()
 
     def closeErrorWindow(self, button):

@@ -23,29 +23,22 @@
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #
 
-from gtk import Button
-import gobject
+from ._gtk import Gtk, GObject
 
-from mdspluswidget import MDSplusWidget
-from mdsplusxdbox import MDSplusXdBox
-from mdspluserrormsg import MDSplusErrorMsg
+from .mdspluswidget import MDSplusWidget
+from .mdsplusxdbox import MDSplusXdBox
+from .mdspluserrormsg import MDSplusErrorMsg
 import sys
-
-try:
-    import glade
-    guibuilder = True
-except:
-    guibuilder = False
 
 
 class props(object):
     __gproperties__ = {
-        'putOnApply': (gobject.TYPE_BOOLEAN, 'putOnApply', 'put when apply button pressed', True, gobject.PARAM_READWRITE),
-        'nidOffset': (gobject.TYPE_INT, 'nidOffset', 'Offset of nid in tree', -1, 100000, -1, gobject.PARAM_READWRITE),
+        'putOnApply': (GObject.TYPE_BOOLEAN, 'putOnApply', 'put when apply button pressed', True, GObject.ParamFlags.READWRITE),
+        'nidOffset': (GObject.TYPE_INT, 'nidOffset', 'Offset of nid in tree', -1, 100000, -1, GObject.ParamFlags.READWRITE),
     }
 
 
-class MDSplusXdBoxButtonWidget(props, MDSplusWidget, Button):
+class MDSplusXdBoxButtonWidget(props, MDSplusWidget, Gtk.Button):
 
     __gtype_name__ = 'MDSplusXdBoxButtonWidget'
     __gproperties__ = props.__gproperties__
@@ -53,8 +46,11 @@ class MDSplusXdBoxButtonWidget(props, MDSplusWidget, Button):
     def reset(self):
         if not hasattr(self, 'xdbox'):
             self.xdbox = MDSplusXdBox(node=self.node)
+            self.xdbox.set_transient_for(self.get_toplevel())
+            self.xdbox.set_destroy_with_parent(True)
+            self.xdbox.connect("delete-event", lambda window, event: window.hide_on_delete())
             self.xdbox.putOnApply = False
-        self.xdbox.reset()
+        self.xdbox.do_redo(None)
 
     def apply(self):
         if self.putOnApply:
@@ -65,6 +61,7 @@ class MDSplusXdBoxButtonWidget(props, MDSplusWidget, Button):
             except Exception:
                 MDSplusErrorMsg('Error storing value', 'Error storing value in to %s\n\n%s' % (
                     self.node.minpath, sys.exc_info()))
+                raise
 
     def popupXd(self, button):
         try:
@@ -74,22 +71,9 @@ class MDSplusXdBoxButtonWidget(props, MDSplusWidget, Button):
         self.xdbox.show()
 
     def __init__(self):
-        Button.__init__(self)
+        Gtk.Button.__init__(self)
         MDSplusWidget.__init__(self)
-        if not guibuilder:
-            self.connect("clicked", self.popupXd)
+        self.connect("clicked", self.popupXd)
 
 
-gobject.type_register(MDSplusXdBoxButtonWidget)
-
-if guibuilder:
-    class MDSplusXdBoxButtonWidgetAdaptor(glade.get_adaptor_for_type('GtkButton')):
-        __gtype_name__ = 'MDSplusXdBoxButtonWidgetAdaptor'
-
-        def do_set_property(self, widget, prop, value):
-            if prop == 'nidOffset':
-                widget.nidOffset = value
-            elif prop == 'putOnApply':
-                widget.putOnApply = value
-            elif prop == 'label':
-                widget.set_label(value)
+GObject.type_register(MDSplusXdBoxButtonWidget)

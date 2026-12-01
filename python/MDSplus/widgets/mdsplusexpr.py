@@ -23,52 +23,48 @@
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #
 
-from gtk import Entry, ScrolledWindow, POLICY_AUTOMATIC, TextView, WRAP_WORD
-import gobject
+from .mdspluswidget import compile_expression
+from ._gtk import Gtk, GObject
 import sys
 
-from mdspluswidget import MDSplusWidget
-from mdspluserrormsg import MDSplusErrorMsg
-
-try:
-    import glade
-    guibuilder = True
-except:
-    guibuilder = False
+from .mdspluswidget import MDSplusWidget
+from .mdspluserrormsg import MDSplusErrorMsg
 
 
 class propsExpr(object):
     __gproperties__ = {
-        'putOnApply': (gobject.TYPE_BOOLEAN, 'putOnApply', 'put when apply button pressed', True, gobject.PARAM_READWRITE),
-        'nidOffset': (gobject.TYPE_INT, 'nidOffset', 'Offset of nid in tree', -1, 100000, -1, gobject.PARAM_READWRITE),
+        'putOnApply': (GObject.TYPE_BOOLEAN, 'putOnApply', 'put when apply button pressed', True, GObject.ParamFlags.READWRITE),
+        'nidOffset': (GObject.TYPE_INT, 'nidOffset', 'Offset of nid in tree', -1, 100000, -1, GObject.ParamFlags.READWRITE),
     }
 
 
 class propsExprField(object):
     __gproperties__ = {
-        'putOnApply': (gobject.TYPE_BOOLEAN, 'putOnApply', 'put when apply button pressed', True, gobject.PARAM_READWRITE),
-        'nidOffset': (gobject.TYPE_INT, 'nidOffset', 'Offset of nid in tree', -1, 100000, -1, gobject.PARAM_READWRITE),
+        'putOnApply': (GObject.TYPE_BOOLEAN, 'putOnApply', 'put when apply button pressed', True, GObject.ParamFlags.READWRITE),
+        'nidOffset': (GObject.TYPE_INT, 'nidOffset', 'Offset of nid in tree', -1, 100000, -1, GObject.ParamFlags.READWRITE),
     }
 
 
-class MDSplusExprFieldWidget(propsExprField, MDSplusWidget, Entry):
+class MDSplusExprFieldWidget(propsExprField, MDSplusWidget, Gtk.Entry):
 
     __gtype_name__ = 'MDSplusExprFieldWidget'
 
     __gproperties__ = propsExprField.__gproperties__
 
+    def __init__(self):
+        Gtk.Entry.__init__(self)
+        MDSplusWidget.__init__(self)
+
     def reset(self):
-        try:
-            self.set_text(self.record.decompile())
-        except Exception:
-            self.set_text("")
+        record = self.record
+        self.set_text(record.decompile() if record is not None else "")
 
     def getValue(self):
         if self.get_text() == "":
             return None
         else:
             try:
-                return self.node.compile(self.get_text())
+                return compile_expression(self, self.get_text())
             except Exception:
                 MDSplusErrorMsg('Invalid value', 'Invalid value specified.\n\n%s\n\n%s' % (
                     self.get_text(), sys.exc_info()))
@@ -77,32 +73,30 @@ class MDSplusExprFieldWidget(propsExprField, MDSplusWidget, Entry):
     value = property(getValue)
 
 
-gobject.type_register(MDSplusExprFieldWidget)
+GObject.type_register(MDSplusExprFieldWidget)
 
 
-class MDSplusExprWidget(propsExpr, MDSplusWidget, ScrolledWindow):
+class MDSplusExprWidget(propsExpr, MDSplusWidget, Gtk.ScrolledWindow):
 
     __gtype_name__ = 'MDSplusExprWidget'
     __gproperties__ = propsExpr.__gproperties__
 
     def get_text(self):
-        return self.buffer.get_text(self.buffer.get_start_iter(), self.buffer.get_end_iter())
+        return self.buffer.get_text(self.buffer.get_start_iter(), self.buffer.get_end_iter(), True)
 
     def set_text(self, text):
         self.buffer.set_text(text)
 
     def reset(self):
-        try:
-            self.set_text(self.record.decompile())
-        except Exception:
-            self.set_text("")
+        record = self.record
+        self.set_text(record.decompile() if record is not None else "")
 
     def getValue(self):
         if self.get_text() == "":
             return None
         else:
             try:
-                return self.node.compile(self.get_text())
+                return compile_expression(self, self.get_text())
             except Exception:
                 MDSplusErrorMsg('Invalid value', 'Invalid value specified.\n\n%s\n\n%s' % (
                     self.get_text(), sys.exc_info()))
@@ -111,31 +105,12 @@ class MDSplusExprWidget(propsExpr, MDSplusWidget, ScrolledWindow):
     value = property(getValue)
 
     def __init__(self):
-        ScrolledWindow.__init__(self)
+        Gtk.ScrolledWindow.__init__(self)
         MDSplusWidget.__init__(self)
-        tv = TextView()
-        tv.set_wrap_mode(WRAP_WORD)
+        tv = Gtk.TextView()
+        tv.set_wrap_mode(Gtk.WrapMode.WORD)
         self.buffer = tv.get_buffer()
         self.add(tv)
 
 
-gobject.type_register(MDSplusExprWidget)
-
-if guibuilder:
-    class MDSplusExprFieldWidgetAdaptor(glade.get_adaptor_for_type('GtkEntry')):
-        __gtype_name__ = 'MDSplusExprFieldWidgetAdaptor'
-
-        def do_set_property(self, widget, prop, value):
-            if prop == 'nidOffset':
-                widget.nidOffset = value
-            elif prop == 'putOnApply':
-                widget.putOnApply = value
-
-    class MDSplusExprWidgetAdaptor(glade.get_adaptor_for_type('GtkScrolledWindow')):
-        __gtype_name__ = 'MDSplusExprWidgetAdaptor'
-
-        def do_set_property(self, widget, prop, value):
-            if prop == 'nidOffset':
-                widget.nidOffset = value
-            elif prop == 'putOnApply':
-                widget.putOnApply = value
+GObject.type_register(MDSplusExprWidget)

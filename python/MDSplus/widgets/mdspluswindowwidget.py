@@ -23,26 +23,27 @@
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #
 
-from gtk import Entry, Label, Table, EXPAND, FILL, SHRINK
-from mdspluserrormsg import MDSplusErrorMsg
-from MDSplus import Data, Window
+from .mdspluswidget import compile_expression
+from ._gtk import Gtk
+from .mdspluserrormsg import MDSplusErrorMsg
+from MDSplus import Window
 import sys
 
 
-class MDSplusWindowWidget(Table):
+class MDSplusWindowWidget(Gtk.Table):
 
     def __init__(self, value=None):
         super(MDSplusWindowWidget, self).__init__(
-            rows=3, columns=2, homogeneous=False)
-        self.startIdx = Entry()
-        self.endIdx = Entry()
-        self.timeAt0 = Entry()
-        self.attach(Label("StartIdx:    "), 0, 1, 0, 1, 0, 0)
-        self.attach(self.startIdx, 1, 2, 0, 1, EXPAND | FILL, 0)
-        self.attach(Label("EndIdx:     "), 0, 1, 1, 2, 0, 0)
-        self.attach(self.endIdx, 1, 2, 1, 2, EXPAND | FILL, 0)
-        self.attach(Label("TimeAt0:"), 0, 1, 2, 3, 0, 0)
-        self.attach(self.timeAt0, 1, 2, 2, 3, EXPAND | FILL, 0)
+            n_rows=3, n_columns=2, homogeneous=False)
+        self.startIdx = Gtk.Entry()
+        self.endIdx = Gtk.Entry()
+        self.timeAt0 = Gtk.Entry()
+        self.attach(Gtk.Label(label="StartIdx:    "), 0, 1, 0, 1, 0, 0)
+        self.attach(self.startIdx, 1, 2, 0, 1, Gtk.AttachOptions.EXPAND | Gtk.AttachOptions.FILL, 0)
+        self.attach(Gtk.Label(label="EndIdx:     "), 0, 1, 1, 2, 0, 0)
+        self.attach(self.endIdx, 1, 2, 1, 2, Gtk.AttachOptions.EXPAND | Gtk.AttachOptions.FILL, 0)
+        self.attach(Gtk.Label(label="TimeAt0:"), 0, 1, 2, 3, 0, 0)
+        self.attach(self.timeAt0, 1, 2, 2, 3, Gtk.AttachOptions.EXPAND | Gtk.AttachOptions.FILL, 0)
         self.set_row_spacings(5)
         self.value = value
 
@@ -53,7 +54,7 @@ class MDSplusWindowWidget(Table):
             ans.startIdx = None
         else:
             try:
-                ans.startIdx = Data.compile(self.startIdx.get_text())
+                ans.startIdx = compile_expression(self, self.startIdx.get_text())
             except Exception:
                 msg = "Invalid startIdx specified.\n\n%s" % (sys.exc_info(),)
                 MDSplusErrorMsg('Invalid StartIdx', msg)
@@ -63,7 +64,7 @@ class MDSplusWindowWidget(Table):
             ans.endIdx = None
         else:
             try:
-                ans.endIdx = Data.compile(self.endIdx.get_text())
+                ans.endIdx = compile_expression(self, self.endIdx.get_text())
             except Exception:
                 msg = "Invalid endIdx specified.\n\n%s" % (sys.exc_info(),)
                 MDSplusErrorMsg('Invalid EndIdx', msg)
@@ -71,7 +72,7 @@ class MDSplusWindowWidget(Table):
         t = self.timeAt0.get_text()
         if t != '':
             try:
-                ans.timeAt0 = Data.compile(self.timeAt0.get_text())
+                ans.timeAt0 = compile_expression(self, self.timeAt0.get_text())
             except Exception:
                 msg = "Invalid timeAt0 specified.\n\n%s" % (sys.exc_info(),)
                 MDSplusErrorMsg('Invalid TimeAt0', msg)

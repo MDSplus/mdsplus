@@ -4176,63 +4176,33 @@ If you did intend to write to a subnode of the device you should check the prope
         return head
 
     def dw_setup(self, *args):
-        """Bring up a glade setup interface if one exists in the same package as the one providing the device subclass
+        """Show a device's unchanged Glade form using Python 3 / GTK 3.
 
-        The gtk.main() procedure must be run in a separate thread to avoid locking the main program.
+        Call on the main thread. Standalone scripts must subsequently call
+        Device.waitForSetups(); applications may use their existing GTK loop.
         """
-        try:
-            _widgets = _mimport('widgets')
-            import gtk
-            import gtk.glade
-            import os
-            import inspect
-            import threading
-            import sys
+        from .widgets import load_device_setup
+        import inspect
+        from pathlib import Path
 
-            class gtk_main(threading.Thread):
-                def run(self):
-                    gtk.main()
-
-            class MyOut:
-                def __init__(self):
-                    self.content = []
-
-                def write(self, string):
-                    self.content.append(string)
-
-            gtk.gdk.threads_init()
-            out = MyOut()
-            sys.stdout = out
-            sys.stderr = out
-            window = gtk.glade.XML(os.path.dirname(inspect.getsourcefile(
-                self.__class__))+os.sep+self.__class__.__name__+'.glade').get_widget(self.__class__.__name__.lower())
-            sys.stdout = sys.__stdout__
-            sys.stderr = sys.__stderr__
-            window.device_node = self
-            window.set_title(window.get_title()+' - ' +
-                             str(self)+' - '+str(self.tree))
-            _widgets.MDSplusWidget.doToAll(window, "reset")
-        except Exception as exc:
-            raise _exc.MdsException("No setup available, %s" % (str(exc),))
-
-        window.connect("destroy", self.onSetupWindowClose)
+        filename = Path(inspect.getfile(type(self))).with_name(
+            type(self).__name__ + '.glade')
+        window = load_device_setup(filename, self, type(self).__name__.lower())
+        window.set_title('%s - %s - %s' % (window.get_title(), self, self.tree))
+        window.connect('destroy', self.onSetupWindowClose)
         window.show_all()
-        if Device.gtkThread is None or not Device.gtkThread.isAlive():
-            Device.gtkThread = gtk_main()
-            Device.gtkThread.start()
         return _exc.MDSplusSUCCESS.status
     DW_SETUP = dw_setup
 
     def onSetupWindowClose(self, window):
-        import gtk
-        windows = [toplevel for toplevel in gtk.window_list_toplevels()
-                   if toplevel.get_property('type') == gtk.WINDOW_TOPLEVEL]
-        if len(windows) == 1:
-            gtk.main_quit()
+        from .widgets import setup_window_closed
+        setup_window_closed(window)
 
     @classmethod
     def waitForSetups(cls):
-        cls.gtkThread.join()
+        """Run the GTK loop on the main thread until device windows close."""
+        from .widgets import wait_for_setups
+        wait_for_setups()
 
     @staticmethod
     def __cached():

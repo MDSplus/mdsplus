@@ -23,35 +23,30 @@
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #
 
-from gtk import ScrolledWindow, Table, Label, POLICY_NEVER, POLICY_ALWAYS, EXPAND, FILL, Entry, CheckButton
-import gobject
+from .mdspluswidget import compile_expression
+from ._gtk import Gtk, GObject
 import sys
 
-from mdspluswidget import MDSplusWidget
-from mdspluserrormsg import MDSplusErrorMsg
-from MDSplus import TreeNode, Data
-
-try:
-    import glade
-    guibuilder = True
-except:
-    guibuilder = False
+from .mdspluswidget import MDSplusWidget
+from .mdspluserrormsg import MDSplusErrorMsg
+from MDSplus import TreeNode, TreeNODATA
 
 
 class props(object):
     __gproperties__ = {
-        'putOnApply': (gobject.TYPE_BOOLEAN, 'putOnApply', 'put when apply button pressed', True, gobject.PARAM_READWRITE),
-        'nidOffset': (gobject.TYPE_INT, 'nidOffset', 'Offset of nid in tree', -1, 100000, -1, gobject.PARAM_READWRITE),
-        'numChannels': (gobject.TYPE_INT, 'numChannels', 'number of channels', 1, 1000, 8, gobject.PARAM_READWRITE),
-        'nodesPerChannel': (gobject.TYPE_INT, 'nodesPerChannel', 'number of nodes per digitizer channel', 3, 1000, 3, gobject.PARAM_READWRITE),
-        'dataNidOffset': (gobject.TYPE_INT, 'dataNidOffset', 'nid offset to digitizer channel data node', 0, 1000, 1, gobject.PARAM_READWRITE),
-        'startIdxNidOffset': (gobject.TYPE_INT, 'startIdxNidOffset', 'nid offset to digitizer channel startIdx node', 0, 1000, 2, gobject.PARAM_READWRITE),
-        'endIdxNidOffset': (gobject.TYPE_INT, 'endIdxNidOffset', 'nid offset to digitizer channel endIdx node', 0, 1000, 3, gobject.PARAM_READWRITE),
-        'incNidOffset': (gobject.TYPE_INT, 'incNidOffset', 'nid offset to digitizer channel increment node', -1, 1000, -1, gobject.PARAM_READWRITE),
+        'putOnApply': (GObject.TYPE_BOOLEAN, 'putOnApply', 'put when apply button pressed', True, GObject.ParamFlags.READWRITE),
+        'nidOffset': (GObject.TYPE_INT, 'nidOffset', 'Offset of nid in tree', -1, 100000, -1, GObject.ParamFlags.READWRITE),
+        'numChannels': (GObject.TYPE_INT, 'numChannels', 'number of channels', 1, 1000, 8, GObject.ParamFlags.READWRITE),
+        'nodesPerChannel': (GObject.TYPE_INT, 'nodesPerChannel', 'number of nodes per digitizer channel', 3, 1000, 4, GObject.ParamFlags.READWRITE),
+        'dataNidOffset': (GObject.TYPE_INT, 'dataNidOffset', 'nid offset to digitizer channel data node', 0, 1000, 1, GObject.ParamFlags.READWRITE),
+        'startIdxNidOffset': (GObject.TYPE_INT, 'startIdxNidOffset', 'nid offset to digitizer channel startIdx node', 0, 1000, 2, GObject.ParamFlags.READWRITE),
+        'endIdxNidOffset': (GObject.TYPE_INT, 'endIdxNidOffset', 'nid offset to digitizer channel endIdx node', 0, 1000, 3, GObject.ParamFlags.READWRITE),
+        'incNidOffset': (GObject.TYPE_INT, 'incNidOffset', 'nid offset to digitizer channel increment node', -1, 1000, -1, GObject.ParamFlags.READWRITE),
+        'vinNidOffset': (GObject.TYPE_INT, 'vinNidOffset', 'nid offset to channel input range', -1, 1000, -1, GObject.ParamFlags.READWRITE),
     }
 
 
-class MDSplusDigChansWidget(props, MDSplusWidget, ScrolledWindow):
+class MDSplusDigChansWidget(props, MDSplusWidget, Gtk.ScrolledWindow):
 
     __gtype_name__ = 'MDSplusDigChansWidget'
 
@@ -61,26 +56,26 @@ class MDSplusDigChansWidget(props, MDSplusWidget, ScrolledWindow):
         try:
             channel[field].set_text(
                 str(channel[field+'Node'].record.decompile()))
-        except Exception:
+        except TreeNODATA:
             channel[field].set_text('')
+
+    def channel_fields(self):
+        fields = [('startIdx', 'StartIdx', self.startIdxNidOffset),
+                  ('endIdx', 'EndIdx', self.endIdxNidOffset)]
+        if self.incNidOffset >= 0:
+            fields.append(('inc', 'Increment', self.incNidOffset))
+        if self.vinNidOffset >= 0:
+            fields.append(('vin', 'VIN', self.vinNidOffset))
+        return fields
 
     def reset(self):
         if not hasattr(self, 'channels'):
             self.setupChannels()
-        if hasattr(self, 'channels'):
-            for channel in self.channels:
-                try:
-                    channel['on'].set_active(channel['dataNode'].on)
-                except Exception:
-                    channel['on'].set_active(True)
-                self.resetPart(channel, 'startIdx')
-                self.resetPart(channel, 'endIdx')
-                if self.incNidOffset > -1:
-                    self.resetPart(channel, 'inc')
-                try:
-                    channel['path'].set_label(str(channel['dataNode'].minpath))
-                except Exception:
-                    channel['path'].set_label('')
+        for channel in self.channels:
+            channel['on'].set_active(channel['dataNode'].on)
+            for field, label, offset in self.channel_fields():
+                self.resetPart(channel, field)
+            channel['path'].set_label(str(channel['dataNode'].minpath))
 
     def applyPart(self, channel, field, idx):
         value = channel[field].get_text()
@@ -88,7 +83,7 @@ class MDSplusDigChansWidget(props, MDSplusWidget, ScrolledWindow):
             value = None
         else:
             try:
-                value = Data.compile(value)
+                value = compile_expression(self, value)
             except Exception:
                 MDSplusErrorMsg('Invalid value', 'Error compiling %s for channel %d\n\n%s\n\n%s' % (
                     field, idx, value, sys.exc_info()))
@@ -97,8 +92,9 @@ class MDSplusDigChansWidget(props, MDSplusWidget, ScrolledWindow):
             if channel[field+'Node'].compare(value) != 1:
                 channel[field+'Node'].record = value
         except Exception:
-            MDSplusErrorMsg('Error storing value', 'Error storing value %s for channel %d\n\n\%s' % (
+            MDSplusErrorMsg('Error storing value', 'Error storing value %s for channel %d\n\n%s' % (
                 field, idx, sys.exc_info()))
+            raise
 
     def apply(self):
         if self.putOnApply:
@@ -116,83 +112,58 @@ class MDSplusDigChansWidget(props, MDSplusWidget, ScrolledWindow):
                         MDSplusErrorMsg('Error setting node on/off state', 'Error turning node %s %s\n\n%s' % (
                             channel['dataNode'].minpath, state, sys.exc_info()))
                         raise
-                self.applyPart(channel, 'startIdx', idx)
-                self.applyPart(channel, 'endIdx', idx)
-                if self.incNidOffset > -1:
-                    self.applyPart(channel, 'inc', idx)
+                for field, label, offset in self.channel_fields():
+                    self.applyPart(channel, field, idx)
 
     def adj_changed(self, adj):
-        newstep = adj.upper/self.numChannels
-        if adj.step_increment != newstep:
-            adj.step_increment = newstep
+        newstep = adj.get_upper()/self.numChannels
+        if adj.get_step_increment() != newstep:
+            adj.set_step_increment(newstep)
 
     def setupChannels(self):
+        fields = self.channel_fields()
+        offsets = [self.dataNidOffset] + [offset for field, label, offset in fields]
+        if not 1 <= self.numChannels <= 1000 or any(
+                offset < 0 or offset >= self.nodesPerChannel for offset in offsets):
+            raise ValueError('Invalid channel count or node offsets for %s' % self.get_name())
         for child in self.table.get_children():
             child.destroy()
-        if self.incNidOffset > -1:
-            columns = 6
-        else:
-            columns = 5
-        self.table.resize(self.numChannels+1, columns)
-        self.table.attach(Label(""), 0, 1, 0, 1, 0, 0, 10, 0)
-        self.table.attach(Label("On"), 1, 2, 0, 1, 0, 0, 10, 0)
-        self.table.attach(Label("StartIdx"), 2, 3, 0,
-                          1, EXPAND | FILL, 0, 10, 0)
-        self.table.attach(Label("EndIdx"), 3, 4, 0, 1, EXPAND | FILL, 0, 10, 0)
-        if self.incNidOffset > -1:
-            self.table.attach(Label("Increment"), 4, 5, 0,
-                              1, EXPAND | FILL, 0, 10, 0)
-        self.table.attach(Label("Path"), columns-1, columns, 0, 1, 0, 0, 10, 0)
-        self.channels = list()
+        columns = len(fields) + 3
+        self.table.resize(self.numChannels + 1, columns)
+        headers = ['', 'On'] + [label for field, label, offset in fields] + ['Path']
+        for column, label in enumerate(headers):
+            self.table.attach(Gtk.Label(label=label), column, column + 1, 0, 1, 0, 0, 10, 0)
+        self.channels = []
         for chan in range(self.numChannels):
-            channel = dict()
+            channel = {'number': Gtk.Label(label=str(chan + 1)),
+                       'on': Gtk.CheckButton(), 'path': Gtk.Label()}
             self.channels.append(channel)
-            channel['number'] = Label("%d" % (chan+1,))
-            self.table.attach(channel['number'], 0, 1,
-                              chan+1, chan+2, 0, 0, 10, 0)
-            channel['on'] = CheckButton('')
-            self.table.attach(channel['on'], 1, 2, chan+1, chan+2, 0, 0, 10, 0)
-            channel['startIdx'] = Entry()
-            self.table.attach(channel['startIdx'], 2, 3,
-                              chan+1, chan+2, EXPAND | FILL, 0, 10, 0)
-            channel['endIdx'] = Entry()
-            self.table.attach(channel['endIdx'], 3, 4,
-                              chan+1, chan+2, EXPAND | FILL, 0, 10, 0)
-            if self.incNidOffset > -1:
-                channel['inc'] = Entry()
-                self.table.attach(
-                    channel['inc'], 4, 5, chan+1, chan+2, EXPAND | FILL, 0, 10, 0)
-            channel['path'] = Label('                   ')
-            self.table.attach(channel['path'], columns-1,
-                              columns, chan+1, chan+2, 0, 0, 10, 0)
+            self.table.attach(channel['number'], 0, 1, chan + 1, chan + 2, 0, 0, 10, 0)
+            self.table.attach(channel['on'], 1, 2, chan + 1, chan + 2, 0, 0, 10, 0)
+            base = self.node.nid_number + chan * self.nodesPerChannel
+            channel['dataNode'] = TreeNode(base + self.dataNidOffset, self.node.tree)
+            for column, (field, label, offset) in enumerate(fields, 2):
+                channel[field] = Gtk.Entry()
+                channel[field + 'Node'] = TreeNode(base + offset, self.node.tree)
+                self.table.attach(channel[field], column, column + 1, chan + 1, chan + 2,
+                                  Gtk.AttachOptions.EXPAND | Gtk.AttachOptions.FILL, 0, 10, 0)
+            self.table.attach(channel['path'], columns - 1, columns, chan + 1, chan + 2, 0, 0, 10, 0)
         self.show_all()
-        if not guibuilder:
-            for chan in range(self.numChannels):
-                chanNidOffset = self.node.nid+chan*self.nodesPerChannel
-                channel = self.channels[chan]
-                channel['dataNode'] = TreeNode(
-                    chanNidOffset+self.dataNidOffset, self.node.tree)
-                channel['startIdxNode'] = TreeNode(
-                    chanNidOffset+self.startIdxNidOffset, self.node.tree)
-                channel['endIdxNode'] = TreeNode(
-                    chanNidOffset+self.endIdxNidOffset, self.node.tree)
-                if self.incNidOffset > -1:
-                    channel['incNode'] = TreeNode(
-                        chanNidOffset+self.incNidOffset, self.node.tree)
 
     def __init__(self):
-        ScrolledWindow.__init__(self)
+        Gtk.ScrolledWindow.__init__(self)
         MDSplusWidget.__init__(self)
-        self.numChannels = 4
-        self.nodesPerChannel = 3
+        self.numChannels = 8
+        self.nodesPerChannel = 4
         self.dataNidOffset = 1
         self.startIdxNidOffset = 2
         self.endIdxNidOffset = 3
         self.incNidOffset = -1
-        self.table = Table(homogeneous=False)
+        self.vinNidOffset = -1
+        self.table = Gtk.Table(homogeneous=False)
         self.table.set_row_spacings(0)
-        self.add_with_viewport(self.table)
-        self.set_policy(POLICY_NEVER, POLICY_ALWAYS)
+        self.add(self.table)
+        self.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.ALWAYS)
         adj = self.get_vadjustment()
         if adj is not None:
             adj.connect("changed", self.adj_changed)
@@ -201,29 +172,4 @@ class MDSplusDigChansWidget(props, MDSplusWidget, ScrolledWindow):
         self.show_all()
 
 
-gobject.type_register(MDSplusDigChansWidget)
-
-if guibuilder:
-    class MDSplusDigChansWidgetAdaptor(glade.get_adaptor_for_type('GtkTable')):
-        __gtype_name__ = 'MDSplusDigChansWidgetAdaptor'
-
-        def do_set_property(self, widget, prop, value):
-            if prop == 'nidOffset':
-                widget.nidOffset = value
-            elif prop == 'putOnApply':
-                widget.putOnApply = value
-            elif prop == 'startIdxNidOffset':
-                widget.startIdxNidOffset = value
-            elif prop == 'endIdxNidOffset':
-                widget.endIdxNidOffset = value
-            elif prop == 'incNidOffset':
-                widget.incNidOffset = value
-                widget.setupChannels()
-            elif prop == 'dataNidOffset':
-                widget.dataNidOffset = value
-            elif prop == 'nodesPerChannel':
-                widget.nodesPerChannel = value
-            elif prop == 'numChannels':
-                if value > 0:
-                    widget.numChannels = value
-                    widget.setupChannels()
+GObject.type_register(MDSplusDigChansWidget)

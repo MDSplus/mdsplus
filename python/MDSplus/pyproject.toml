@@ -28,7 +28,7 @@
     Issues = "https://github.com/MDSplus/mdsplus/issues"
 
 [project.optional-dependencies]
-    widgets = ["gtk", "gobject"]
+    widgets = ["PyGObject>=3.42"]
 
 [tool.setuptools]
     packages = [

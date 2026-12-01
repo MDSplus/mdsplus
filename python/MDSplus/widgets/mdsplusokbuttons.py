@@ -23,12 +23,11 @@
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #
 
-from gtk import HButtonBox, Tooltips, Button, STOCK_OK, STOCK_APPLY, STOCK_REDO, STOCK_CANCEL
-import gobject
-from mdspluswidget import MDSplusWidget
+from ._gtk import Gtk, GObject
+from .mdspluswidget import MDSplusWidget
 
 
-class MDSplusOkButtons(HButtonBox):
+class MDSplusOkButtons(Gtk.HButtonBox):
 
     __gtype_name__ = 'MDSplusOkButtons'
 
@@ -55,14 +54,14 @@ class MDSplusOkButtons(HButtonBox):
         self.closeTop()
 
     def __init__(self):
-        tip = Tooltips()
-        ok = Button(stock=STOCK_OK)
+        Gtk.HButtonBox.__init__(self)
+        ok = Gtk.Button(label="_OK", use_underline=True)
         ok.connect("clicked", self.ok_pressed)
-        apply = Button(stock=STOCK_APPLY)
+        apply = Gtk.Button(label="_Apply", use_underline=True)
         apply.connect("clicked", self.apply_pressed)
-        reset = Button(stock=STOCK_REDO)
+        reset = Gtk.Button(label="_Reset", use_underline=True)
         reset.connect("clicked", self.reset_pressed)
-        cancel = Button(stock=STOCK_CANCEL)
+        cancel = Gtk.Button(label="_Cancel", use_underline=True)
         cancel.connect("clicked", self.cancel_pressed)
         self.add(ok)
         self.add(apply)
@@ -70,4 +69,4 @@ class MDSplusOkButtons(HButtonBox):
         self.add(cancel)
 
 
-gobject.type_register(MDSplusOkButtons)
+GObject.type_register(MDSplusOkButtons)

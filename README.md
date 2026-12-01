@@ -171,3 +171,5 @@ password.
 
 Note: To inform CMake of a non-standard installation directory for Sybase,
 add `-DSybase_ROOT=/path/to/sybase` to `cmake-arguments`.
+
+Python device setup migration: [Python 3 / GTK 3 widgets](docs/python-gtk3-widgets.md).
