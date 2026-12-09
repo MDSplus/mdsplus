@@ -67,9 +67,15 @@ int main(int argc, char **argv)
 #ifdef _WIN32
   char *hfile = "%HOMEDRIVE%%HOMEPATH%\\AppData\\Local\\tdic";
 #else
-  char hfile[32];
-  strcpy(hfile, getenv("HOME"));
-  strcat(hfile, HFILE);
+  char *hfile = NULL; /* no history file if HOME is unset or malloc fails */
+  const char *home = getenv("HOME");
+  if (home)
+  {
+    size_t hfile_len = strlen(home) + sizeof(HFILE);
+    hfile = malloc(hfile_len);
+    if (hfile)
+      snprintf(hfile, hfile_len, "%s%s", home, HFILE);
+  }
 #endif
   using_history();
   *last_line = 0;
@@ -96,7 +102,8 @@ int main(int argc, char **argv)
     TdiExecute(&out_unit_stdout, &output_unit MDS_END_ARG);
   }
   /* get history loaded */
-  read_history(hfile);
+  if (hfile)
+    read_history(hfile);
   /* main loop to get characters */
   while (bfgets(line_in, MAXEXPR, in, PROMPT) != NULL)
   {
@@ -141,8 +148,9 @@ int main(int argc, char **argv)
       /* Check the special TDIC options */
       if (!strcmp(line_in, "exit") || !strcmp(line_in, "quit"))
       {
-        write_history(hfile);
-        if (getenv("HISTFILESIZE"))
+        if (hfile)
+          write_history(hfile);
+        if (hfile && getenv("HISTFILESIZE"))
         {
           int i;
           sscanf(getenv("HISTFILESIZE"), "%d", &i);
