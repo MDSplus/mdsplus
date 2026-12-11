@@ -47,6 +47,9 @@ _P32 = _ct.POINTER(_U32)
 class DIO4Error(RuntimeError):
     pass
 
+def isfinite(x):
+   return not (_math.isnan(x) or _math.isinf(x))
+
 
 class _DIO4Hardware(object):
     """Native DIO4 API. One open/close pair per operation; no TDI globals."""
@@ -84,6 +87,8 @@ class _DIO4Hardware(object):
         'EC_GetEventEncoder': [_I32, _U8, _P8, _P8, _P8, _P8],
         'EC_SetEventEncoder': [_I32, _U8, _U8, _U8, _U8, _U8],
     }
+
+
 
     @classmethod
     def library(cls):
@@ -142,7 +147,7 @@ class _DIO4Hardware(object):
     @staticmethod
     def ticks(value, correction=0, rounded=True):
         value = float(value)
-        if not _math.isfinite(value) or value < 0:
+        if not isfinite(value) or value < 0:
             raise ValueError('Time must be finite and nonnegative')
         result = max(0, int(value / 1e-7 + (0.5 if rounded else 0)) - correction)
         if result > 0xffffffff:
@@ -152,9 +157,9 @@ class _DIO4Hardware(object):
     @staticmethod
     def clock_cycles(frequency, duty):
         frequency, duty = float(frequency), float(duty)
-        if not _math.isfinite(frequency) or frequency <= 0:
+        if not isfinite(frequency) or frequency <= 0:
             raise ValueError('Frequency must be finite and positive')
-        if not _math.isfinite(duty) or not 0 <= duty <= 100:
+        if not isfinite(duty) or not 0 <= duty <= 100:
             raise ValueError('Duty cycle must be in 0..100')
         total = int((1. / frequency) / 1e-7 + 0.5)
         if not 2 <= total <= 0xffffffff:
@@ -221,8 +226,7 @@ class _DIO4Hardware(object):
         synch = [self.event(code) for code in synch]
         self.call('Cmd_TimingChannelDisarm', self.h, 255)
         self.call('EC_ClearAllEventChannels', self.h)
-        self.call('Tst_WriteRegister', self.h, 0x008,
-                  self.read_register(0x008) & ~0x800)
+        self.call('Tst_WriteRegister', self.h, 0x008, self.read_register(0x008) & ~0x800)
         self.call('TH_SetTimingHighway', self.h, 1, int(source != 1), 0)
         sleep(1)
         self.call('CS_SetClockSource', self.h, 3 if source == 1 else 0, 0, 0)
@@ -302,7 +306,7 @@ class _DIO4Hardware(object):
     def SetExternalClockChan(self, c, frequency1, frequency2, duty, term):
         c = self.channel(c)
         divider = float(frequency1) / 5000.
-        if not _math.isfinite(divider) or divider != int(divider) or not 1 <= divider <= 0x3fff:
+        if not isfinite(divider) or divider != int(divider) or not 1 <= divider <= 0x3fff:
             raise ValueError('External frequency must be an integer multiple of 5 kHz; divider 1..16383')
         cycles = self.clock_cycles(frequency2, duty)
         self.call('TC_SetTrigger', self.h, c+1, 0, 0, 0)
@@ -454,6 +458,7 @@ class DIO4(Device):
     parts.append({'path': ':INIT_ACTION', 'type': 'action', 'valueExpr': "Action(Dispatch('CPCI_SERVER','INIT',50,None),Method(None,'INIT',head))", 'options': ('no_write_shot',)})
     parts.append({'path': ':STORE_ACTION', 'type': 'action', 'valueExpr': "Action(Dispatch('CPCI_SERVER','STORE',50,None),Method(None,'STORE',head))", 'options': ('no_write_shot',)})
     parts.append({'path': ':RESET_ACTION', 'type': 'action', 'valueExpr': "Action(Dispatch('CPCI_SERVER','RESET',50,None),Method(None,'RESET',head))", 'options': ('no_write_shot',)})
+
 
     def INIT(self):
         if Device.debug:
@@ -631,7 +636,7 @@ class DIO4(Device):
                     status = self._hardware('SetPulseChan', boardId, c, trigModeCode, cyclic, initLev1, initLev2, delay, duration, makeArray(eventCodes), evTermCode)
                     if status == 0:
                         Data.execute('DevLogErr($1, $2)', self.nid, 'Cannot execute HW pulse setup')
-                        raise mdsExceptions.TclFAILED_ESSENTIAL
+                        raise mdsisfiniteExceptions.TclFAILED_ESSENTIAL
                     try:
                         trig_path = getattr(self, 'channel_%d_trigger' % (c + 1)).getFullPath()
                         delay_path = getattr(self, 'channel_%d_delay' % (c + 1)).getFullPath()
@@ -883,7 +888,7 @@ class DIO4(Device):
             name = self.rec_start_ev.data()
             if str(name):
                 origin = float(Data.execute('TimingGetEventTime($1)', name))
-                if not _math.isfinite(origin) or abs(origin) >= 3.4028234663852886e+38:
+                if not isfinite(origin) or abs(origin) >= 3.4028234663852886e+38:
                     raise DIO4Error('Recorder start event time is undefined')
         from MDSplus import StringArray, Float64Array
         self.rec_events.putData(StringArray(names))
